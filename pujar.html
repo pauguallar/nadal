@@ -31,6 +31,8 @@
   button.sec{background:transparent;border:1.5px solid var(--line);color:var(--muted);font-size:14px;padding:10px}
   .estat{margin-top:14px;min-height:1.4em;line-height:1.5}
   .ok{color:#8fe0b0}.err{color:#ffb4ab}
+  .dia{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--muted)}
+  .dia input{flex:1;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:#0c1b15;color:var(--paper);color-scheme:dark}
   .peu{margin-top:28px;text-align:center;color:var(--muted);font-size:14px}
   .amagat{display:none}
 </style>
@@ -57,6 +59,7 @@
       <span><strong>Fes o tria una foto, un GIF o un vídeo</strong><br><small>Vídeos de fins a 30 segons</small></span>
       <input type="file" id="fitxer" accept="image/*,video/*">
     </label>
+    <label class="dia">Dia <input type="date" id="dia"></label>
     <textarea id="text" placeholder="Peu de foto (opcional)" maxlength="280"></textarea>
     <button id="penja" disabled>Penjar</button>
     <div class="estat" id="estat"></div>
@@ -111,6 +114,20 @@ $("desaCodi").onclick = async () => {
   }
 };
 $("oblidaLink").onclick = e => { e.preventDefault(); esborraCodi(); pantalla(); };
+
+// ---- Dia ----
+const pad = n => String(n).padStart(2, "0");
+const avuiISO = () => { const a = new Date(); return `${a.getFullYear()}-${pad(a.getMonth()+1)}-${pad(a.getDate())}`; };
+const MESOS = ["gener","febrer","març","abril","maig","juny","juliol","agost","setembre","octubre","novembre","desembre"];
+const bonica = iso => { const [y,m,d] = iso.split("-").map(Number); const mes = MESOS[m-1]; return `${d} ${/^[aeiou]/.test(mes) ? "d'" : "de "}${mes}`; };
+(() => {
+  const avui = avuiISO(), demanat = new URLSearchParams(location.search).get("data");
+  $("dia").max = avui;
+  $("dia").value = /^\d{4}-\d{2}-\d{2}$/.test(demanat || "") && demanat <= avui ? demanat : avui;
+  const titol = () => { const v = $("dia").value || avui;
+    document.querySelector("h1").textContent = v === avui ? "Penjar el record del dia" : `Recuperar ${["1","11"].includes(String(+v.slice(8))) ? "l'" : "el "}${bonica(v)}`; };
+  $("dia").onchange = titol; titol();
+})();
 
 // ---- Foto, GIF o vídeo ----
 const MAX_MB = 40;          // límit de pujada (GitHub no accepta fitxers gaire més grans per aquesta via)
@@ -181,7 +198,8 @@ $("penja").onclick = async () => {
   const gran = blob.size > 5 * 1024 * 1024;
   avisa(gran ? "Penjant… els vídeos poden trigar una mica, no tanquis la pàgina." : "Penjant…");
   try {
-    const nom = `pujada-${Date.now()}.${ext}`;
+    const dia = ($("dia").value && $("dia").value <= avuiISO()) ? $("dia").value : avuiISO();
+    const nom = `${dia}-pujada-${Date.now()}.${ext}`;
     const text = $("text").value.trim().replace(/\s+/g, " ");
     await gh(`/contents/fotos/${nom}`, {
       method: "PUT",
