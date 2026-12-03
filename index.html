@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compte enrere per Nadal</title>
+<meta name="description" content="Una foto cada dia fins a Nadal.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+  :root{
+    --bg:#10231c; --bg2:#173126; --paper:#f6efe3; --ink:#1c1a17;
+    --red:#c8372d; --gold:#e3b45b; --muted:#a9bdb2; --line:rgba(246,239,227,.14);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:Inter,system-ui,sans-serif; color:var(--paper); background:var(--bg);
+    background-image:radial-gradient(1200px 600px at 50% -10%, #1f4434 0%, transparent 70%);
+    min-height:100vh; overflow-x:hidden;
+  }
+  canvas#neu{position:fixed;inset:0;pointer-events:none;z-index:0}
+  main{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:48px 20px 80px}
+  header{text-align:center}
+  .eyebrow{letter-spacing:.22em;text-transform:uppercase;font-size:12px;color:var(--gold);font-weight:600}
+  h1{font-family:Fraunces,serif;font-weight:800;font-size:clamp(36px,7vw,72px);line-height:1;margin:14px 0 8px}
+  h1 em{font-style:italic;color:var(--gold);font-weight:600}
+  .sub{color:var(--muted);margin:0}
+
+  .compte{display:flex;justify-content:center;gap:clamp(8px,2.5vw,20px);margin:36px 0 8px}
+  .unitat{background:var(--bg2);border:1px solid var(--line);border-radius:18px;min-width:clamp(70px,18vw,132px);padding:18px 10px 14px;text-align:center}
+  .num{font-family:Fraunces,serif;font-weight:600;font-size:clamp(34px,8vw,68px);line-height:1;font-variant-numeric:tabular-nums}
+  .lbl{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+  .unitat.dies{background:var(--red);border-color:transparent}
+  .unitat.dies .lbl{color:#ffd9d4}
+  .nadal{display:none;font-family:Fraunces,serif;font-size:clamp(40px,9vw,88px);text-align:center;margin:36px 0;color:var(--gold)}
+
+  section{margin-top:64px}
+  h2{font-family:Fraunces,serif;font-weight:600;font-size:28px;margin:0 0 18px;display:flex;align-items:baseline;gap:12px}
+  h2 small{font-family:Inter;font-size:14px;color:var(--muted);font-weight:400}
+
+  .avui{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:28px;align-items:center}
+  .polaroid{background:var(--paper);padding:14px 14px 18px;border-radius:6px;transform:rotate(-1.2deg);box-shadow:0 30px 60px rgba(0,0,0,.4);cursor:zoom-in}
+  .polaroid img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:2px;background:#ddd}
+  .polaroid .peu{color:var(--ink);font-family:Fraunces,serif;font-style:italic;text-align:center;margin-top:12px;font-size:18px}
+  .avui-text .gran{font-family:Fraunces,serif;font-size:clamp(28px,4vw,40px);line-height:1.1;margin:8px 0 12px}
+  .avui-text p{color:var(--muted);line-height:1.6}
+  .buit{border:1.5px dashed var(--line);border-radius:16px;padding:48px 24px;text-align:center;color:var(--muted)}
+
+  .graella{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:760px}
+  .casella{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--bg2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+  .casella img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+  .casella.foto{cursor:zoom-in}
+  .casella.foto:hover img{transform:scale(1.05)}
+  .casella .dia{position:absolute;left:10px;bottom:8px;font-family:Fraunces,serif;font-weight:800;font-size:26px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+  .casella.tancada .dia{position:static;color:rgba(246,239,227,.35);text-shadow:none;font-size:34px}
+  .casella.avuiC{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+  .casella.d25{background:var(--red);border-color:transparent}
+  .casella.d25 .dia{color:#fff}
+
+  .butlleti{background:var(--paper);color:var(--ink);border-radius:22px;padding:36px;display:grid;grid-template-columns:1fr 1.1fr;gap:28px;align-items:center}
+  .butlleti h2{color:var(--ink);margin-bottom:8px}
+  .butlleti p{margin:0;color:#5b544b;line-height:1.55}
+  form{display:flex;gap:10px;flex-wrap:wrap}
+  input[type=email]{flex:1 1 220px;font:inherit;padding:14px 16px;border-radius:12px;border:1.5px solid #d8cfbf;background:#fff;color:var(--ink)}
+  input[type=email]:focus{outline:2px solid var(--red);outline-offset:1px;border-color:transparent}
+  button{font:inherit;font-weight:600;padding:14px 22px;border-radius:12px;border:0;background:var(--red);color:#fff;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  .missatge{flex-basis:100%;font-size:14px;color:#2f6b4f;min-height:1em}
+
+  footer{text-align:center;color:var(--muted);font-size:13px;margin-top:64px}
+
+  .llum{position:fixed;inset:0;background:rgba(5,12,9,.92);display:none;align-items:center;justify-content:center;z-index:10;padding:20px;cursor:zoom-out;flex-direction:column;gap:12px}
+  .llum.obert{display:flex}
+  .llum img{max-width:100%;max-height:84vh;border-radius:6px}
+  .llum .peu{font-family:Fraunces,serif;font-style:italic;font-size:18px}
+
+  @media (max-width:720px){
+    .avui,.butlleti{grid-template-columns:1fr}
+    .butlleti{padding:26px}
+    .graella{grid-template-columns:repeat(5,1fr);gap:8px}
+    .casella{border-radius:10px}
+    .casella.tancada .dia{font-size:22px}
+    .casella .dia{font-size:16px;left:6px;bottom:4px}
+    .polaroid{max-width:420px;margin:0 auto}
+  }
+</style>
+</head>
+<body>
+<canvas id="neu"></canvas>
+<main>
+  <header>
+    <div class="eyebrow">Una foto cada dia</div>
+    <h1>Compte enrere <em>per Nadal</em></h1>
+    <p class="sub" id="subtitol">El desembre de l'Alberto, dia a dia</p>
+  </header>
+
+  <div class="compte" id="compte" aria-live="polite">
+    <div class="unitat dies"><div class="num" id="d">–</div><div class="lbl">dies</div></div>
+    <div class="unitat"><div class="num" id="h">–</div><div class="lbl">hores</div></div>
+    <div class="unitat"><div class="num" id="m">–</div><div class="lbl">minuts</div></div>
+    <div class="unitat"><div class="num" id="s">–</div><div class="lbl">segons</div></div>
+  </div>
+  <div class="nadal" id="nadal">Bon Nadal! 🎄</div>
+
+  <section>
+    <h2>La foto d'avui</h2>
+    <div id="avui"></div>
+  </section>
+
+  <section>
+    <h2>Calendari d'advent <small id="recompte"></small></h2>
+    <div class="graella" id="graella"></div>
+  </section>
+
+  <section id="secButlleti">
+    <div class="butlleti">
+      <div>
+        <h2>Rep la foto al correu</h2>
+        <p>Cada cop que pengi la foto del dia, t'arribarà directament a la bústia. Et pots donar de baixa quan vulguis.</p>
+      </div>
+      <form id="form" method="post" target="_blank">
+        <input type="email" name="email" placeholder="el-teu@correu.com" required aria-label="Correu electrònic">
+        <input type="hidden" name="embed" value="1">
+        <button type="submit">Subscriu-me</button>
+        <div class="missatge" id="missatge"></div>
+      </form>
+    </div>
+  </section>
+
+  <footer>Fet amb 🎄 i moltes ganes de torrons</footer>
+</main>
+
+<div class="llum" id="llum"><img alt=""><div class="peu"></div></div>
+
+<script>
+const C = window.CONFIG || {};
+const mesos = ["gener","febrer","març","abril","maig","juny","juliol","agost","setembre","octubre","novembre","desembre"];
+const $ = id => document.getElementById(id);
+if (C.nom) $("subtitol").textContent = `El desembre de ${C.nom}, dia a dia`;
+
+// ---------- Compte enrere ----------
+function properNadal(){
+  const ara = new Date();
+  let n = new Date(ara.getFullYear(), (C.mesNadal||12)-1, C.diaNadal||25);
+  // El dia de Nadal sencer compta com a "ja és Nadal"
+  const finsNadal = new Date(n.getFullYear(), n.getMonth(), n.getDate()+1);
+  if (ara >= finsNadal) n = new Date(ara.getFullYear()+1, (C.mesNadal||12)-1, C.diaNadal||25);
+  return n;
+}
+const pad = x => String(x).padStart(2,"0");
+function tic(){
+  const n = properNadal(), dif = n - new Date();
+  if (dif <= 0){ $("compte").style.display="none"; $("nadal").style.display="block"; return; }
+  const s = Math.floor(dif/1000);
+  $("d").textContent = Math.floor(s/86400);
+  $("h").textContent = pad(Math.floor(s%86400/3600));
+  $("m").textContent = pad(Math.floor(s%3600/60));
+  $("s").textContent = pad(s%60);
+}
+tic(); setInterval(tic, 1000);
+
+// ---------- Fotos ----------
+const llum = $("llum");
+function obre(src, peu){ llum.querySelector("img").src = src; llum.querySelector(".peu").textContent = peu||""; llum.classList.add("obert"); }
+llum.onclick = () => llum.classList.remove("obert");
+document.addEventListener("keydown", e => { if (e.key==="Escape") llum.classList.remove("obert"); });
+
+function dataBonica(iso){ const [y,m,d] = iso.split("-").map(Number); return `${d} de ${mesos[m-1]}`.replace(/^(\d+) de ([aeiou])/i, "$1 d'$2"); }
+function diesFinsNadal(iso){
+  const [y,m,d] = iso.split("-").map(Number);
+  const dia = Date.UTC(y,m-1,d), nadal = Date.UTC(m-1 > (C.mesNadal||12)-1 ? y+1 : y,(C.mesNadal||12)-1,C.diaNadal||25);
+  return Math.round((nadal-dia)/86400000);
+}
+function avuiISO(){ const a=new Date(); return `${a.getFullYear()}-${pad(a.getMonth()+1)}-${pad(a.getDate())}`; }
+
+fetch("fotos.json?" + Date.now()).then(r => r.json()).catch(() => []).then(fotos => {
+  fotos.sort((a,b) => a.data < b.data ? 1 : -1);
+  const perData = Object.fromEntries(fotos.map(f => [f.data, f]));
+
+  // Foto més recent
+  const ult = fotos[0];
+  if (ult){
+    const falten = diesFinsNadal(ult.data);
+    $("avui").innerHTML = `
+      <div class="avui">
+        <div class="polaroid" id="polaroid"><img src="${ult.fitxer}" alt="Foto del ${dataBonica(ult.data)}"><div class="peu">${dataBonica(ult.data)}</div></div>
+        <div class="avui-text">
+          <div class="eyebrow">${ult.data === avuiISO() ? "Foto d'avui" : "Última foto"}</div>
+          <div class="gran">${falten===0 ? "Dia de Nadal!" : falten<0 ? "Després de Nadal" : `${ult.data===avuiISO() ? "Avui falten" : "Aquell dia faltaven"} ${falten} ${falten===1?"dia":"dies"} per Nadal`}</div>
+          ${ult.text ? `<p>${ult.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]))}</p>` : ""}
+          <p>${fotos.length} ${fotos.length===1?"foto penjada":"fotos penjades"} fins ara.</p>
+        </div>
+      </div>`;
+    $("polaroid").onclick = () => obre(ult.fitxer, dataBonica(ult.data));
+  } else {
+    $("avui").innerHTML = `<div class="buit">Encara no hi ha cap foto. La primera arriba aviat! 📸</div>`;
+  }
+
+  // Calendari d'advent de l'1 al 25 de desembre
+  const any = properNadal().getFullYear(), avui = avuiISO();
+  const g = $("graella"); let amb = 0;
+  for (let dia=1; dia<=25; dia++){
+    const iso = `${any}-12-${pad(dia)}`, f = perData[iso];
+    const el = document.createElement("div");
+    el.className = "casella" + (f ? " foto" : " tancada") + (iso===avui ? " avuiC" : "") + (dia===25 ? " d25" : "");
+    el.innerHTML = (f ? `<img loading="lazy" src="${f.fitxer}" alt="Foto del ${dia} de desembre">` : "") + `<span class="dia">${dia===25 && !f ? "🎄" : dia}</span>`;
+    if (f){ amb++; el.onclick = () => obre(f.fitxer, dataBonica(f.data) + (f.text ? " · " + f.text : "")); }
+    g.appendChild(el);
+  }
+  $("recompte").textContent = `${amb} de 25`;
+});
+
+// ---------- Butlletí (Buttondown) ----------
+if (!C.buttondownUsuari){ $("secButlleti").style.display = "none"; }
+else {
+  const form = $("form");
+  form.action = `https://buttondown.com/api/emails/embed-subscribe/${encodeURIComponent(C.buttondownUsuari)}`;
+  form.addEventListener("submit", () => {
+    setTimeout(() => { $("missatge").textContent = "Gràcies! Revisa el correu per confirmar la subscripció."; form.reset(); }, 300);
+  });
+}
+
+// ---------- Neu ----------
+(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const c = $("neu"), x = c.getContext("2d"); let W,H,flocs;
+  const mida = () => { W = c.width = innerWidth; H = c.height = innerHeight; flocs = Array.from({length: Math.min(140, W/8)}, () => ({x:Math.random()*W, y:Math.random()*H, r:Math.random()*2+.6, v:Math.random()*.6+.25, o:Math.random()*Math.PI*2})); };
+  mida(); addEventListener("resize", mida);
+  (function anim(){
+    x.clearRect(0,0,W,H); x.fillStyle = "rgba(255,255,255,.75)";
+    for (const f of flocs){ f.y += f.v; f.o += .01; f.x += Math.sin(f.o)*.3; if (f.y > H){ f.y = -4; f.x = Math.random()*W; } x.beginPath(); x.arc(f.x,f.y,f.r,0,7); x.fill(); }
+    requestAnimationFrame(anim);
+  })();
+})();
+</script>
+</body>
+</html>
