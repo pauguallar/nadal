@@ -25,11 +25,20 @@ jobs:
 
       - run: pip install pillow pillow-heif
 
-      - name: Processa les fotos (redueix, renombra, actualitza fotos.json)
+      - name: Instal·la ffmpeg (només si hi ha vídeos o GIFs nous)
+        run: |
+          if ls fotos | grep -qiE '\.(mp4|mov|m4v|webm|3gp|mkv|gif)$'; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+
+      - name: Processa (redueix, converteix, renombra, actualitza fotos.json)
         env:
           # El missatge del commit (si no és el per defecte) es fa servir com a peu de foto
           TEXT_FOTO: ${{ !startsWith(github.event.head_commit.message, 'Add files via upload') && github.event.head_commit.message || '' }}
-        run: python scripts/processa_fotos.py
+        run: |
+          set +e
+          python scripts/processa_fotos.py
+          echo "PROCESSAT=$?" >> "$GITHUB_ENV"
 
       - name: Desa els canvis
         run: |
@@ -39,8 +48,14 @@ jobs:
           git diff --cached --quiet || git commit -m "📸 Foto processada"
           git push
 
-      - name: Envia la foto als subscriptors
+      - name: Envia als subscriptors
         env:
           BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
           URL_WEB: ${{ vars.URL_WEB }}
         run: python scripts/processa_fotos.py envia
+
+      - name: Avisa si algun fitxer no s'ha pogut processar
+        if: env.PROCESSAT != '0'
+        run: |
+          echo "::error::Algun fitxer no s'ha pogut processar. Mira el pas «Processa» per veure quin."
+          exit 1
