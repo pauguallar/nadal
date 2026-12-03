@@ -44,7 +44,7 @@
 
   .avui{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:28px;align-items:center}
   .polaroid{background:var(--paper);padding:14px 14px 18px;border-radius:6px;transform:rotate(-1.2deg);box-shadow:0 30px 60px rgba(0,0,0,.4);cursor:zoom-in}
-  .polaroid img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:2px;background:#ddd}
+  .polaroid img,.polaroid video{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:2px;background:#ddd}
   .polaroid .peu{color:var(--ink);font-family:Fraunces,serif;font-style:italic;text-align:center;margin-top:12px;font-size:18px}
   .avui-text .gran{font-family:Fraunces,serif;font-size:clamp(28px,4vw,40px);line-height:1.1;margin:8px 0 12px}
   .avui-text p{color:var(--muted);line-height:1.6}
@@ -53,6 +53,7 @@
   .graella{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:760px}
   .casella{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--bg2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
   .casella img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+  .casella .play{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;border-radius:99px;font-size:12px;padding:3px 8px}
   .casella.foto{cursor:zoom-in}
   .casella.foto:hover img{transform:scale(1.05)}
   .casella .dia{position:absolute;left:10px;bottom:8px;font-family:Fraunces,serif;font-weight:800;font-size:26px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}
@@ -75,7 +76,8 @@
 
   .llum{position:fixed;inset:0;background:rgba(5,12,9,.92);display:none;align-items:center;justify-content:center;z-index:10;padding:20px;cursor:zoom-out;flex-direction:column;gap:12px}
   .llum.obert{display:flex}
-  .llum img{max-width:100%;max-height:84vh;border-radius:6px}
+  .llum img,.llum video{max-width:100%;max-height:84vh;border-radius:6px}
+  .llum video{cursor:auto}
   .llum .peu{font-family:Fraunces,serif;font-style:italic;font-size:18px}
 
   @media (max-width:720px){
@@ -107,7 +109,7 @@
   <div class="nadal" id="nadal">Bon Nadal! 🎄</div>
 
   <section>
-    <h2>La foto d'avui</h2>
+    <h2>El record d'avui</h2>
     <div id="avui"></div>
   </section>
 
@@ -120,7 +122,7 @@
     <div class="butlleti">
       <div>
         <h2>Rep la foto al correu</h2>
-        <p>Cada cop que pengi la foto del dia, t'arribarà directament a la bústia. Et pots donar de baixa quan vulguis.</p>
+        <p>Cada cop que pengi la foto (o el vídeo) del dia, t'arribarà directament a la bústia. Et pots donar de baixa quan vulguis.</p>
       </div>
       <form id="form" method="post" target="_blank">
         <input type="email" name="email" placeholder="el-teu@correu.com" required aria-label="Correu electrònic">
@@ -134,7 +136,7 @@
   <footer>Fet amb 🎄 i moltes ganes de torrons · <a href="pujar.html" style="color:inherit">📸</a></footer>
 </main>
 
-<div class="llum" id="llum"><img alt=""><div class="peu"></div></div>
+<div class="llum" id="llum"><img alt=""><video controls playsinline loop></video><div class="peu"></div></div>
 
 <script>
 const C = window.CONFIG || {};
@@ -165,9 +167,17 @@ tic(); setInterval(tic, 1000);
 
 // ---------- Fotos ----------
 const llum = $("llum");
-function obre(src, peu){ llum.querySelector("img").src = src; llum.querySelector(".peu").textContent = peu||""; llum.classList.add("obert"); }
-llum.onclick = () => llum.classList.remove("obert");
-document.addEventListener("keydown", e => { if (e.key==="Escape") llum.classList.remove("obert"); });
+const lImg = llum.querySelector("img"), lVid = llum.querySelector("video");
+function obre(f, peu){
+  const vid = f.tipus === "video";
+  lImg.style.display = vid ? "none" : ""; lVid.style.display = vid ? "" : "none";
+  if (vid){ lVid.poster = f.poster || ""; lVid.src = f.fitxer; lVid.play().catch(()=>{}); } else { lImg.src = f.fitxer; }
+  llum.querySelector(".peu").textContent = peu||""; llum.classList.add("obert");
+}
+function tanca(){ llum.classList.remove("obert"); lVid.pause(); lVid.removeAttribute("src"); lVid.load(); }
+llum.onclick = e => { if (e.target !== lVid) tanca(); };
+document.addEventListener("keydown", e => { if (e.key==="Escape") tanca(); });
+const alt = f => `${f.tipus==="video"?"Vídeo":"Foto"} del ${dataBonica(f.data)}`;
 
 function dataBonica(iso){ const [y,m,d] = iso.split("-").map(Number); return `${d} de ${mesos[m-1]}`.replace(/^(\d+) de ([aeiou])/i, "$1 d'$2"); }
 function diesFinsNadal(iso){
@@ -178,8 +188,10 @@ function diesFinsNadal(iso){
 function avuiISO(){ const a=new Date(); return `${a.getFullYear()}-${pad(a.getMonth()+1)}-${pad(a.getDate())}`; }
 
 fetch("fotos.json?" + Date.now()).then(r => r.json()).catch(() => []).then(fotos => {
-  fotos.sort((a,b) => a.data < b.data ? 1 : -1);
-  const perData = Object.fromEntries(fotos.map(f => [f.data, f]));
+  // Ordre: per data i, dins el mateix dia, per ordre de pujada (AAAA-MM-DD, -2, -3...)
+  const clau = f => f.data + String(+((f.fitxer.match(/\d{4}-\d{2}-\d{2}-(\d+)\./)||[])[1]||1)).padStart(3,"0");
+  fotos.sort((a,b) => clau(a) < clau(b) ? 1 : -1);
+  const perData = Object.fromEntries([...fotos].reverse().map(f => [f.data, f]));
 
   // Foto més recent
   const ult = fotos[0];
@@ -187,15 +199,17 @@ fetch("fotos.json?" + Date.now()).then(r => r.json()).catch(() => []).then(fotos
     const falten = diesFinsNadal(ult.data);
     $("avui").innerHTML = `
       <div class="avui">
-        <div class="polaroid" id="polaroid"><img src="${ult.fitxer}" alt="Foto del ${dataBonica(ult.data)}"><div class="peu">${dataBonica(ult.data)}</div></div>
+        <div class="polaroid" id="polaroid">${ult.tipus==="video"
+          ? `<video src="${ult.fitxer}" ${ult.poster?`poster="${ult.poster}"`:""} autoplay muted loop playsinline controls aria-label="${alt(ult)}"></video>`
+          : `<img src="${ult.fitxer}" alt="${alt(ult)}">`}<div class="peu">${dataBonica(ult.data)}</div></div>
         <div class="avui-text">
-          <div class="eyebrow">${ult.data === avuiISO() ? "Foto d'avui" : "Última foto"}</div>
+          <div class="eyebrow">${({video:"Vídeo",gif:"GIF"})[ult.tipus]||"Foto"} ${ult.data === avuiISO() ? "d'avui" : "més recent"}</div>
           <div class="gran">${falten===0 ? "Dia de Nadal!" : falten<0 ? "Després de Nadal" : `${ult.data===avuiISO() ? "Avui falten" : "Aquell dia faltaven"} ${falten} ${falten===1?"dia":"dies"} per Nadal`}</div>
           ${ult.text ? `<p>${ult.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]))}</p>` : ""}
-          <p>${fotos.length} ${fotos.length===1?"foto penjada":"fotos penjades"} fins ara.</p>
+          <p>${fotos.length} ${fotos.length===1?"record penjat":"records penjats"} fins ara.</p>
         </div>
       </div>`;
-    $("polaroid").onclick = () => obre(ult.fitxer, dataBonica(ult.data));
+    if (ult.tipus !== "video") $("polaroid").onclick = () => obre(ult, dataBonica(ult.data));
   } else {
     $("avui").innerHTML = `<div class="buit">Encara no hi ha cap foto. La primera arriba aviat! 📸</div>`;
   }
@@ -207,8 +221,10 @@ fetch("fotos.json?" + Date.now()).then(r => r.json()).catch(() => []).then(fotos
     const iso = `${any}-12-${pad(dia)}`, f = perData[iso];
     const el = document.createElement("div");
     el.className = "casella" + (f ? " foto" : " tancada") + (iso===avui ? " avuiC" : "") + (dia===25 ? " d25" : "");
-    el.innerHTML = (f ? `<img loading="lazy" src="${f.fitxer}" alt="Foto del ${dia} de desembre">` : "") + `<span class="dia">${dia===25 && !f ? "🎄" : dia}</span>`;
-    if (f){ amb++; el.onclick = () => obre(f.fitxer, dataBonica(f.data) + (f.text ? " · " + f.text : "")); }
+    const mini = f ? (f.tipus==="video" ? (f.poster||"") : f.fitxer) : "";
+    el.innerHTML = (f ? (mini ? `<img loading="lazy" src="${mini}" alt="${alt(f)}">` : "") + (f.tipus==="video" ? `<span class="play">▶</span>` : f.tipus==="gif" ? `<span class="play">GIF</span>` : "") : "")
+                 + `<span class="dia">${dia===25 && !f ? "🎄" : dia}</span>`;
+    if (f){ amb++; el.onclick = () => obre(f, dataBonica(f.data) + (f.text ? " · " + f.text : "")); }
     g.appendChild(el);
   }
   $("recompte").textContent = `${amb} de 25`;

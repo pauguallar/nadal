@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Penjar la foto del dia</title>
+<title>Penjar el record del dia</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📸</text></svg>">
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%2310231c'/><text x='50' y='68' font-size='60' text-anchor='middle'>📸</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +22,7 @@
   .caixa{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:20px}
   label.tria{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:2px dashed var(--line);border-radius:14px;min-height:240px;cursor:pointer;text-align:center;color:var(--muted);overflow:hidden;position:relative}
   label.tria .ic{font-size:44px}
-  label.tria img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  label.tria img,label.tria video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   input[type=file]{display:none}
   textarea,input[type=password]{width:100%;font:inherit;font-size:16px;padding:14px;border-radius:12px;border:1.5px solid var(--line);background:#0c1b15;color:var(--paper);margin-top:14px}
   textarea{resize:vertical;min-height:70px}
@@ -38,7 +38,7 @@
 <body>
 <main>
   <div class="eyebrow">Compte enrere per Nadal</div>
-  <h1>Penjar la foto del dia</h1>
+  <h1>Penjar el record del dia</h1>
   <p class="sub">Arribarà a la web i al correu dels subscriptors en 1–2 minuts.</p>
 
   <!-- Pas únic: codi d'accés -->
@@ -54,11 +54,11 @@
   <div class="caixa amagat" id="pasFoto">
     <label class="tria" id="tria">
       <span class="ic">📷</span>
-      <span><strong>Fes o tria una foto</strong></span>
-      <input type="file" id="fitxer" accept="image/*">
+      <span><strong>Fes o tria una foto, un GIF o un vídeo</strong><br><small>Vídeos de fins a 30 segons</small></span>
+      <input type="file" id="fitxer" accept="image/*,video/*">
     </label>
     <textarea id="text" placeholder="Peu de foto (opcional)" maxlength="280"></textarea>
-    <button id="penja" disabled>Penjar la foto</button>
+    <button id="penja" disabled>Penjar</button>
     <div class="estat" id="estat"></div>
   </div>
 
@@ -112,8 +112,11 @@ $("desaCodi").onclick = async () => {
 };
 $("oblidaLink").onclick = e => { e.preventDefault(); esborraCodi(); pantalla(); };
 
-// ---- Foto ----
-let blob = null;
+// ---- Foto, GIF o vídeo ----
+const MAX_MB = 40;          // límit de pujada (GitHub no accepta fitxers gaire més grans per aquesta via)
+const MAX_SEGONS = 30;      // el servidor talla els vídeos als 30 s
+let blob = null, ext = "jpg";
+
 async function redueix(file){
   const url = URL.createObjectURL(file);
   try {
@@ -124,15 +127,49 @@ async function redueix(file){
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     return await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.85));
   } catch {
-    return file; // si el navegador no la pot llegir, la pugem tal qual i el servidor la converteix
+    return null; // el navegador no la pot llegir (p. ex. HEIC): la pugem tal qual i el servidor la converteix
   } finally { URL.revokeObjectURL(url); }
 }
+const durada = file => new Promise(ok => {
+  const v = document.createElement("video"); v.preload = "metadata";
+  v.onloadedmetadata = () => { URL.revokeObjectURL(v.src); ok(v.duration); };
+  v.onerror = () => ok(NaN);
+  v.src = URL.createObjectURL(file);
+});
+const extDe = f => ((f.name || "").split(".").pop() || "").toLowerCase();
+
+function avisa(msg, cls){ $("estat").className = "estat" + (cls ? " " + cls : ""); $("estat").textContent = msg; }
+function previsualitza(b, video){
+  $("tria").querySelectorAll("img,video").forEach(e => e.remove());
+  const el = document.createElement(video ? "video" : "img");
+  el.src = URL.createObjectURL(b);
+  if (video){ el.muted = true; el.autoplay = true; el.loop = true; el.playsInline = true; }
+  $("tria").appendChild(el);
+}
+
 $("fitxer").onchange = async () => {
   const f = $("fitxer").files[0]; if (!f) return;
-  $("estat").textContent = ""; $("estat").className = "estat";
-  blob = await redueix(f);
-  const prev = $("tria").querySelector("img") || $("tria").appendChild(document.createElement("img"));
-  prev.src = URL.createObjectURL(blob);
+  avisa(""); blob = null; $("penja").disabled = true;
+  const esVideo = f.type.startsWith("video/") || ["mov","mp4","m4v","webm","3gp","mkv"].includes(extDe(f));
+  const esGif = f.type === "image/gif" || extDe(f) === "gif";
+
+  if (esVideo || esGif){
+    if (f.size > MAX_MB * 1024 * 1024){
+      avisa(`Aquest ${esVideo ? "vídeo" : "GIF"} fa ${Math.round(f.size/1048576)} MB i el màxim és ${MAX_MB} MB. Prova'n un de més curt.`, "err");
+      return;
+    }
+    blob = f; ext = extDe(f) || (esGif ? "gif" : "mp4");
+    previsualitza(f, esVideo);
+    if (esVideo){
+      const s = await durada(f);
+      if (s > MAX_SEGONS + 0.5) avisa(`El vídeo dura ${Math.round(s)} s: només es publicaran els primers ${MAX_SEGONS} s.`);
+    }
+  } else {
+    const r = await redueix(f);
+    if (r){ blob = r; ext = "jpg"; } else { blob = f; ext = extDe(f) || "jpg"; }
+    if (blob.size > MAX_MB * 1024 * 1024){ avisa(`La foto és massa gran (màx. ${MAX_MB} MB).`, "err"); blob = null; return; }
+    previsualitza(blob, false);
+  }
   $("penja").disabled = false;
 };
 
@@ -141,24 +178,24 @@ const aBase64 = b => new Promise((ok, ko) => { const r = new FileReader(); r.onl
 $("penja").onclick = async () => {
   if (!blob) return;
   $("penja").disabled = true;
-  $("estat").className = "estat"; $("estat").textContent = "Penjant…";
+  const gran = blob.size > 5 * 1024 * 1024;
+  avisa(gran ? "Penjant… els vídeos poden trigar una mica, no tanquis la pàgina." : "Penjant…");
   try {
-    const ext = blob.type === "image/jpeg" ? "jpg" : ((($("fitxer").files[0]||{}).name || "foto.jpg").split(".").pop() || "jpg").toLowerCase();
     const nom = `pujada-${Date.now()}.${ext}`;
     const text = $("text").value.trim().replace(/\s+/g, " ");
     await gh(`/contents/fotos/${nom}`, {
       method: "PUT",
       body: JSON.stringify({ message: text || "Add files via upload", content: await aBase64(blob) }),
     });
-    $("estat").className = "estat ok";
-    $("estat").innerHTML = "✅ Foto penjada! En 1–2 minuts sortirà a la web i arribarà per correu.";
+    avisa(ext === "jpg" ? "✅ Penjada! En 1–2 minuts sortirà a la web i arribarà per correu."
+                        : "✅ Penjat! En 2–3 minuts sortirà a la web i arribarà per correu.", "ok");
     blob = null; $("fitxer").value = ""; $("text").value = "";
-    const prev = $("tria").querySelector("img"); if (prev) prev.remove();
+    $("tria").querySelectorAll("img,video").forEach(e => e.remove());
   } catch (e) {
     $("penja").disabled = false;
-    $("estat").className = "estat err";
-    $("estat").textContent = e.status === 401 ? "El codi d'accés ha caducat o no és vàlid. Toca «Canviar el codi» a sota." :
-                             "No s'ha pogut penjar. Revisa la connexió i torna-ho a provar.";
+    avisa(e.status === 401 ? "El codi d'accés ha caducat o no és vàlid. Toca «Canviar el codi» a sota." :
+          e.status === 413 || e.status === 422 ? "El fitxer és massa gran per penjar-lo. Prova'n un de més curt." :
+          "No s'ha pogut penjar. Revisa la connexió i torna-ho a provar.", "err");
   }
 };
 
