@@ -190,7 +190,11 @@ def envia_correu(item: dict, url_base_raw: str, url_web: str) -> None:
         return
     d = date.fromisoformat(item["data"])
     falten = dies_fins_nadal(d)
-    if falten > 1:
+    if d < datetime.now(ZONA).date():
+        # Un dia que s'havia quedat sense foto i es recupera ara
+        article = "l'" if d.day in (1, 11) else "el "
+        assumpte = f"🗓️ Recuperem {article}{data_bonica(d)}"
+    elif falten > 1:
         assumpte = f"🎄 Falten {falten} dies per Nadal"
     elif falten == 1:
         assumpte = "🎄 Demà és Nadal!"
